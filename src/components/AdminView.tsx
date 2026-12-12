@@ -43,7 +43,13 @@ interface AdminViewProps {
   onCreateEvent: (input: { name: string; eventDate: string }) => Promise<CarolEvent>;
 }
 
-const ADMIN_PASSCODE = 'STPAULS2026';
+// Demo-only admin passcode (used ONLY when Supabase is not configured).
+// import.meta.env.DEV is statically false in `vite build`, so this string is
+// dead-code-eliminated and never ships in production bundles.
+const DEMO_ADMIN_PASSCODE: string | null = import.meta.env.DEV ? 'STPAULS2026' : null;
+const DEMO_ADMIN_ENABLED = !isSupabaseConfigured && DEMO_ADMIN_PASSCODE !== null;
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Generous box around Hyderabad: catches typos and swapped lat/lng.
 const AREA_BOUNDS = { minLat: 17.0, maxLat: 18.0, minLng: 78.0, maxLng: 79.0 };
@@ -60,7 +66,8 @@ export function AdminView({
   onCreateEvent,
 }: AdminViewProps) {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    if (isSupabaseConfigured) return false;
+    // Production: only the Supabase session check below can authenticate.
+    if (!DEMO_ADMIN_ENABLED) return false;
     return sessionStorage.getItem('joyroute_admin_auth') === 'true';
   });
 
@@ -122,8 +129,25 @@ export function AdminView({
     e.preventDefault();
     setAuthError('');
 
-    if (isSupabaseConfigured && supabase && email) {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+    // Supabase configured => Supabase email/password is the ONLY login path.
+    if (isSupabaseConfigured) {
+      if (!supabase) {
+        setAuthError('Admin sign-in is unavailable: the database client failed to start.');
+        return;
+      }
+      const trimmedEmail = email.trim();
+      if (!EMAIL_PATTERN.test(trimmedEmail)) {
+        setAuthError('Please enter a valid admin email address.');
+        return;
+      }
+      if (!password) {
+        setAuthError('Please enter your password.');
+        return;
+      }
+      const { error } = await supabase.auth.signInWithPassword({
+        email: trimmedEmail,
+        password,
+      });
       if (error) {
         setAuthError(error.message);
         return;
@@ -138,11 +162,16 @@ export function AdminView({
       return;
     }
 
-    if (password === ADMIN_PASSCODE) {
+    // Demo mode (development builds without Supabase only).
+    if (!DEMO_ADMIN_ENABLED || DEMO_ADMIN_PASSCODE === null) {
+      setAuthError('Admin sign-in is unavailable: Supabase is not configured.');
+      return;
+    }
+    if (password === DEMO_ADMIN_PASSCODE) {
       sessionStorage.setItem('joyroute_admin_auth', 'true');
       setIsAuthenticated(true);
     } else {
-      setAuthError('Invalid admin passcode. Default for demo: STPAULS2026');
+      setAuthError('Invalid admin passcode.');
     }
   };
 
@@ -339,6 +368,8 @@ export function AdminView({
                 </label>
                 <input
                   type="email"
+                  required={isSupabaseConfigured}
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="coordinator@stpaulskphb.org"
@@ -356,7 +387,8 @@ export function AdminView({
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={isSupabaseConfigured ? 'Enter password' : 'Enter passcode (STPAULS2026)'}
+                autoComplete={isSupabaseConfigured ? 'current-password' : 'off'}
+                placeholder={isSupabaseConfigured ? 'Enter password' : 'Enter demo passcode'}
                 className="mt-1 w-full rounded-xl border border-[#123D2E]/20 bg-[#F8F5EB]/50 px-3.5 py-2.5 text-sm focus:border-[#D6AD55] focus:outline-none"
               />
             </div>

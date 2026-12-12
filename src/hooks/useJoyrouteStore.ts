@@ -83,6 +83,32 @@ function mapStopRow(row: StopRow): FamilyStop {
   };
 }
 
+interface CarolEventRow {
+  id: string;
+  name: string;
+  church_name: string;
+  tagline: string;
+  event_date: string;
+  tracking_passcode: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+function createEventErrorMessage(err: { code?: string; message?: string } | null): string {
+  const prefix = 'New event was not created; the current event is still active.';
+  if (!err) return `${prefix} The database returned no event.`;
+  switch (err.code) {
+    case 'PGRST202':
+      return `${prefix} The database is missing create_carol_event(). Apply migration 20261213110000_create_carol_event_rpc.sql.`;
+    case '42501':
+      return `${prefix} Only church administrators can create events. Please sign in again.`;
+    case '23505':
+      return `${prefix} Another event was being created at the same time. Refresh and try again.`;
+    default:
+      return `${prefix} ${err.message ?? 'Unknown database error.'}`;
+  }
+}
+
 function mapGpsRow(row: GpsRow): LiveGpsLocation {
   return {
     eventId: row.event_id,
@@ -685,36 +711,24 @@ export function useJoyrouteStore() {
       const passcode = generateSecurePasscode(8);
 
       if (isSupabaseConfigured && supabase) {
+        // One database transaction (create_carol_event RPC): deactivates the current
+        // event and inserts the new one together. On any error nothing changes,
+        // so the previous event stays active.
         bumpMutation();
-        const { data: inserted, error: createErr } = await supabase
-          .from('carol_events')
-          .insert({
-            name: input.name.trim(),
-            church_name: "CSI St. Paul's Church, KPHB",
-            tagline: 'One Journey. Many Homes. Endless Joy.',
-            event_date: input.eventDate,
-            tracking_passcode: passcode,
-            is_active: true,
-          })
-          .select()
-          .single();
-
-        if (createErr) {
-          bumpMutation();
-          setError(createErr.message);
-          throw new Error(createErr.message);
-        }
-
-        // Deactivate previous active events only after the new event is confirmed
-        const { error: deactivateErr } = await supabase
-          .from('carol_events')
-          .update({ is_active: false })
-          .neq('id', inserted.id);
+        const { data, error: createErr } = await supabase.rpc('create_carol_event', {
+          p_name: input.name.trim(),
+          p_event_date: input.eventDate,
+          p_tracking_passcode: passcode,
+        });
         bumpMutation();
-        if (deactivateErr) {
-          setError(
-            `New event created, but older events could not be deactivated: ${deactivateErr.message}`
-          );
+
+        const inserted = data as CarolEventRow | null;
+        if (createErr || !inserted?.id) {
+          const msg = createEventErrorMessage(createErr);
+          setError(msg);
+          // Re-sync with the database so the screen matches what is really active.
+          void loadData(true);
+          throw new Error(msg);
         }
 
         const confirmedEvent: CarolEvent = {
@@ -752,7 +766,7 @@ export function useJoyrouteStore() {
       ]);
       return newEvent;
     },
-    []
+    [loadData]
   );
 
   const updateGpsLocation = useCallback(
