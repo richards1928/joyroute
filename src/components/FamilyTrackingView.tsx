@@ -62,7 +62,7 @@ export function FamilyTrackingView({
   if (!isVerified) {
     return (
       <div className="mx-auto max-w-md py-8">
-        <div className="rounded-3xl bg-white p-7 shadow-lg border border-[#123D2E]/15">
+        <div className="rounded-3xl bg-white p-6 shadow-lg border border-[#123D2E]/15 sm:p-7">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#123D2E] text-[#D6AD55]">
             <Lock className="h-6 w-6" />
           </div>
@@ -88,12 +88,13 @@ export function FamilyTrackingView({
                 value={passcodeInput}
                 onChange={(e) => setPasscodeInput(e.target.value)}
                 placeholder="Passcode from the church coordinator"
-                className="mt-1 w-full rounded-xl border border-[#123D2E]/20 bg-[#F8F5EB]/50 px-3.5 py-2.5 text-sm font-mono tracking-widest uppercase focus:border-[#D6AD55] focus:outline-none"
+                enterKeyHint="go"
+                className="mt-1 min-h-12 w-full rounded-xl border border-[#123D2E]/20 bg-[#F8F5EB]/50 px-3.5 py-2.5 text-base font-mono tracking-widest uppercase placeholder:font-sans placeholder:tracking-normal placeholder:normal-case focus:border-[#D6AD55] focus:outline-none sm:text-sm"
               />
             </div>
 
             {passcodeError && (
-              <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
                 {passcodeError}
               </p>
             )}
@@ -101,7 +102,7 @@ export function FamilyTrackingView({
             <button
               type="submit"
               disabled={isChecking}
-              className="w-full rounded-xl bg-[#123D2E] py-3 text-sm font-bold text-[#F8F5EB] transition hover:bg-[#0B2920] disabled:opacity-60"
+              className="min-h-12 w-full rounded-xl bg-[#123D2E] py-3 text-sm font-bold text-[#F8F5EB] transition hover:bg-[#0B2920] disabled:opacity-60"
             >
               {isChecking ? 'Checking…' : 'View Live Route'}
             </button>
@@ -131,21 +132,23 @@ export function FamilyTrackingView({
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 pb-12">
-      <section className="rounded-2xl bg-[#123D2E] p-5 text-[#F8F5EB] shadow-md border border-[#D6AD55]/25">
+    <div className="mx-auto max-w-3xl space-y-4 pb-12 sm:space-y-5">
+      <section className="rounded-2xl bg-[#123D2E] p-4 text-[#F8F5EB] shadow-md border border-[#D6AD55]/25 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#D6AD55]">
               {event.churchName}
             </p>
-            <h2 className="mt-1 font-serif text-2xl font-semibold">{event.name}</h2>
+            <h2 className="mt-1 break-words font-serif text-xl font-semibold leading-snug sm:text-2xl">
+              {event.name}
+            </h2>
             <p className="mt-0.5 text-xs text-[#F8F5EB]/75">{event.tagline}</p>
           </div>
 
           <button
             type="button"
             onClick={handleCopyLink}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#D6AD55] px-3.5 py-1.5 text-xs font-bold text-[#0B2920] hover:brightness-105"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#D6AD55] px-4 py-2 text-xs font-bold text-[#0B2920] hover:brightness-105"
           >
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             {copied ? 'Link Copied' : 'Share Tracking Link'}
@@ -153,13 +156,20 @@ export function FamilyTrackingView({
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-col gap-0.5">
-            <span className="inline-flex items-center gap-1.5 text-[#F8F5EB]/90">
+          <div className="flex min-w-0 flex-col gap-1">
+            <span
+              role="status"
+              className={`inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold ${
+                gpsLocation.isSharing && !gpsIsStale
+                  ? 'bg-[#D6AD55] text-[#0B2920]'
+                  : gpsLocation.isSharing
+                    ? 'bg-amber-100 text-amber-900'
+                    : 'bg-[#0B2920] text-[#F8F5EB]/85'
+              }`}
+            >
               <Radio
-                className={`h-3.5 w-3.5 ${
-                  gpsLocation.isSharing && !gpsIsStale
-                    ? 'text-[#D6AD55] animate-pulse'
-                    : 'text-[#F8F5EB]/50'
+                className={`h-4 w-4 shrink-0 ${
+                  gpsLocation.isSharing && !gpsIsStale ? 'animate-pulse' : 'opacity-60'
                 }`}
               />
               {!gpsLocation.isSharing
@@ -175,6 +185,19 @@ export function FamilyTrackingView({
           <span className="font-semibold text-[#D6AD55]">
             {completedCount} of {totalStops} houses visited ({progressPercent}%)
           </span>
+        </div>
+        <div
+          className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#0B2920]"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progressPercent}
+          aria-label="Route progress"
+        >
+          <div
+            className="h-full rounded-full bg-[#D6AD55] transition-all duration-500"
+            style={{ width: `${progressPercent}%` }}
+          />
         </div>
       </section>
 
@@ -194,7 +217,7 @@ export function FamilyTrackingView({
           <button
             type="button"
             onClick={onForgetPasscode}
-            className="mt-3 rounded-xl bg-[#123D2E] px-4 py-2 text-xs font-bold text-[#F8F5EB]"
+            className="mt-3 min-h-11 rounded-xl bg-[#123D2E] px-5 py-2 text-xs font-bold text-[#F8F5EB]"
           >
             Enter Passcode Again
           </button>
@@ -207,7 +230,7 @@ export function FamilyTrackingView({
             <MapPin className="h-3.5 w-3.5 text-[#D6AD55]" />
             Currently Visiting • Stop #{currentDestination.visitOrder}
           </span>
-          <h3 className="mt-1 font-serif text-xl font-bold text-[#0B2920]">
+          <h3 className="mt-1 break-words font-serif text-xl font-bold text-[#0B2920]">
             {currentDestination.familyName}
           </h3>
         </section>
@@ -224,7 +247,7 @@ export function FamilyTrackingView({
         stops={stops}
         currentStopId={currentDestination?.id}
         gpsLocation={gpsLocation}
-        heightClass="h-80 sm:h-[420px]"
+        heightClass="h-[55svh] min-h-64 max-h-[26rem] sm:h-[420px] sm:max-h-[80svh]"
         showAddresses={false}
       />
 

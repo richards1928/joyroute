@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -112,6 +112,20 @@ export function AdminView({
   const [isGeocoding, setIsGeocoding] = useState(false);
   const [geocodeStatus, setGeocodeStatus] = useState('');
   const [formError, setFormError] = useState('');
+  const familyFormRef = useRef<HTMLFormElement | null>(null);
+
+  // Map pin (tap or drag on the admin map) fills the coordinate fields.
+  const parsedLat = Number(latitude);
+  const parsedLng = Number(longitude);
+  const pickLocation =
+    latitude.trim() && longitude.trim() && Number.isFinite(parsedLat) && Number.isFinite(parsedLng)
+      ? { latitude: parsedLat, longitude: parsedLng }
+      : null;
+  const handlePickLocation = (lat: number, lng: number) => {
+    setLatitude(lat.toFixed(6));
+    setLongitude(lng.toFixed(6));
+    setGeocodeStatus('Pin placed on the map. Drag it to the exact gate if needed.');
+  };
 
   // New event form state
   const [showEventForm, setShowEventForm] = useState(false);
@@ -316,7 +330,7 @@ export function AdminView({
     setLatitude(String(stop.latitude));
     setLongitude(String(stop.longitude));
     setNotes(stop.notes ?? '');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    familyFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const handleCreateEvent = async (e: FormEvent) => {
@@ -349,7 +363,7 @@ export function AdminView({
   if (!isAuthenticated) {
     return (
       <div className="mx-auto max-w-md py-8">
-        <div className="rounded-3xl bg-white p-7 shadow-lg border border-[#123D2E]/15">
+        <div className="rounded-3xl bg-white p-6 shadow-lg border border-[#123D2E]/15 sm:p-7">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#123D2E] text-[#D6AD55]">
             <Lock className="h-6 w-6" />
           </div>
@@ -370,10 +384,13 @@ export function AdminView({
                   type="email"
                   required={isSupabaseConfigured}
                   autoComplete="email"
+                  autoCapitalize="none"
+                  inputMode="email"
+                  enterKeyHint="next"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="coordinator@stpaulskphb.org"
-                  className="mt-1 w-full rounded-xl border border-[#123D2E]/20 bg-[#F8F5EB]/50 px-3.5 py-2.5 text-sm focus:border-[#D6AD55] focus:outline-none"
+                  className="mt-1 min-h-12 w-full rounded-xl border border-[#123D2E]/20 bg-[#F8F5EB]/50 px-3.5 py-2.5 text-base focus:border-[#D6AD55] focus:outline-none sm:text-sm"
                 />
               </div>
             )}
@@ -389,19 +406,20 @@ export function AdminView({
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete={isSupabaseConfigured ? 'current-password' : 'off'}
                 placeholder={isSupabaseConfigured ? 'Enter password' : 'Enter demo passcode'}
-                className="mt-1 w-full rounded-xl border border-[#123D2E]/20 bg-[#F8F5EB]/50 px-3.5 py-2.5 text-sm focus:border-[#D6AD55] focus:outline-none"
+                enterKeyHint="go"
+                className="mt-1 min-h-12 w-full rounded-xl border border-[#123D2E]/20 bg-[#F8F5EB]/50 px-3.5 py-2.5 text-base focus:border-[#D6AD55] focus:outline-none sm:text-sm"
               />
             </div>
 
             {authError && (
-              <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              <p role="alert" className="break-words rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
                 {authError}
               </p>
             )}
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-[#123D2E] py-3 text-sm font-bold text-[#F8F5EB] transition hover:bg-[#0B2920]"
+              className="min-h-12 w-full rounded-xl bg-[#123D2E] py-3 text-sm font-bold text-[#F8F5EB] transition hover:bg-[#0B2920]"
             >
               Sign In to Admin Dashboard
             </button>
@@ -412,16 +430,18 @@ export function AdminView({
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 pb-12">
+    <div className="mx-auto max-w-5xl space-y-4 pb-12 sm:space-y-6">
       {/* Admin Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#123D2E] p-5 text-[#F8F5EB] shadow-md">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#123D2E] p-4 text-[#F8F5EB] shadow-md sm:p-5">
+        <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#D6AD55]">
             Admin Route Management
           </p>
-          <h2 className="font-serif text-xl font-semibold">{event.name}</h2>
+          <h2 className="break-words font-serif text-lg font-semibold leading-snug sm:text-xl">
+            {event.name}
+          </h2>
           {event.trackingPasscode && (
-            <div className="mt-1.5 flex items-center gap-2 text-xs text-[#F8F5EB]/85">
+            <div className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-1 text-xs text-[#F8F5EB]/85">
               <span>Tracking Passcode:</span>
               <code className="rounded bg-[#0B2920] px-2 py-0.5 font-mono font-bold text-[#D6AD55]">
                 {showPasscode ? event.trackingPasscode : '••••••••'}
@@ -429,15 +449,16 @@ export function AdminView({
               <button
                 type="button"
                 onClick={() => setShowPasscode((v) => !v)}
-                className="text-[#F8F5EB]/70 hover:text-white"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#F8F5EB]/70 hover:text-white"
                 title={showPasscode ? 'Hide passcode' : 'Show passcode'}
+                aria-label={showPasscode ? 'Hide passcode' : 'Show passcode'}
               >
-                {showPasscode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                {showPasscode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
               <button
                 type="button"
                 onClick={() => handleCopyPasscode(event.trackingPasscode)}
-                className="text-[#D6AD55] hover:underline"
+                className="min-h-11 rounded-lg px-2 font-semibold text-[#D6AD55] hover:underline"
                 title="Copy passcode"
               >
                 {copiedPasscode ? 'Copied' : 'Copy'}
@@ -446,11 +467,12 @@ export function AdminView({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           <button
             type="button"
             onClick={() => setShowEventForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D6AD55] px-3.5 py-2 text-xs font-bold text-[#0B2920] hover:brightness-105"
+            aria-expanded={showEventForm}
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#D6AD55] px-3.5 py-2 text-xs font-bold text-[#0B2920] hover:brightness-105 sm:flex-none"
           >
             <CalendarPlus className="h-4 w-4" />
             New Carol Event
@@ -458,7 +480,7 @@ export function AdminView({
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B2920] px-3.5 py-2 text-xs font-semibold text-[#F8F5EB]/85 hover:text-white"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0B2920] px-3.5 py-2 text-xs font-semibold text-[#F8F5EB]/85 hover:text-white sm:flex-none"
           >
             <LogOut className="h-4 w-4" />
             Sign Out
@@ -470,7 +492,7 @@ export function AdminView({
       {showEventForm && (
         <form
           onSubmit={handleCreateEvent}
-          className="rounded-2xl bg-white p-5 shadow-sm border border-[#D6AD55]"
+          className="rounded-2xl bg-white p-4 shadow-sm border border-[#D6AD55] sm:p-5"
         >
           <h3 className="font-serif text-lg font-bold text-[#0B2920]">Create Carol Event</h3>
           <p className="mt-1 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
@@ -485,35 +507,37 @@ export function AdminView({
               value={newEventName}
               onChange={(e) => setNewEventName(e.target.value)}
               placeholder="e.g., Christmas Carols 2026 - Day 2"
-              className="rounded-xl border border-[#123D2E]/20 px-3.5 py-2 text-sm sm:col-span-2"
+              aria-label="Event name"
+              className="min-h-12 w-full rounded-xl border border-[#123D2E]/20 px-3.5 py-2 text-base sm:col-span-2 sm:min-h-11 sm:text-sm"
             />
             <input
               type="date"
               required
               value={newEventDate}
               onChange={(e) => setNewEventDate(e.target.value)}
-              className="rounded-xl border border-[#123D2E]/20 px-3.5 py-2 text-sm"
+              aria-label="Event date"
+              className="min-h-12 w-full min-w-0 rounded-xl border border-[#123D2E]/20 bg-white px-3.5 py-2 text-base sm:min-h-11 sm:text-sm"
             />
           </div>
           {eventError && (
-            <p className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+            <p role="alert" className="mt-2 break-words rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
               {eventError}
             </p>
           )}
-          <div className="mt-3 flex justify-end gap-2">
+          <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={() => {
                 setShowEventForm(false);
                 setEventError('');
               }}
-              className="rounded-xl px-4 py-2 text-xs font-semibold text-[#123D2E]/70"
+              className="min-h-11 rounded-xl px-4 py-2 text-xs font-semibold text-[#123D2E]/70"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#123D2E] px-4 py-2 text-xs font-bold text-[#F8F5EB]"
+              className="min-h-11 rounded-xl bg-[#123D2E] px-4 py-2 text-xs font-bold text-[#F8F5EB]"
             >
               Create &amp; Activate Event
             </button>
@@ -523,14 +547,14 @@ export function AdminView({
 
       {/* Event Created Confirmation Panel */}
       {createdEvent && (
-        <div className="rounded-2xl bg-white p-5 shadow-sm border-2 border-[#D6AD55]">
+        <div className="rounded-2xl bg-white p-4 shadow-sm border-2 border-[#D6AD55] sm:p-5">
           <div className="flex items-start justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-800">
                 <CheckCircle2 className="h-4 w-4" />
                 Carol Event Created &amp; Activated
               </span>
-              <h3 className="mt-1 font-serif text-lg font-bold text-[#0B2920]">
+              <h3 className="mt-1 break-words font-serif text-lg font-bold text-[#0B2920]">
                 {createdEvent.name}
               </h3>
               <p className="text-xs text-[#123D2E]/75">
@@ -540,7 +564,7 @@ export function AdminView({
             <button
               type="button"
               onClick={() => setCreatedEvent(null)}
-              className="text-xs font-semibold text-[#123D2E]/60 hover:text-[#0B2920]"
+              className="-mr-2 -mt-2 min-h-11 shrink-0 rounded-lg px-2 text-xs font-semibold text-[#123D2E]/60 hover:text-[#0B2920]"
             >
               Dismiss
             </button>
@@ -552,14 +576,14 @@ export function AdminView({
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-[#123D2E]/70">
                   Family Tracking Passcode
                 </p>
-                <p className="mt-0.5 font-mono text-lg font-bold tracking-widest text-[#0B2920]">
+                <p className="mt-0.5 break-all font-mono text-lg font-bold tracking-widest text-[#0B2920]">
                   {createdEvent.trackingPasscode}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => handleCopyPasscode(createdEvent.trackingPasscode)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#123D2E] px-3.5 py-2 text-xs font-bold text-[#F8F5EB] hover:bg-[#0B2920]"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#123D2E] px-3.5 py-2 text-xs font-bold text-[#F8F5EB] hover:bg-[#0B2920]"
               >
                 {copiedPasscode ? <Check className="h-3.5 w-3.5 text-[#D6AD55]" /> : <Copy className="h-3.5 w-3.5 text-[#D6AD55]" />}
                 {copiedPasscode ? 'Copied' : 'Copy Passcode'}
@@ -570,20 +594,20 @@ export function AdminView({
       )}
 
       {/* Summary Stats */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-2xl bg-white p-4 shadow-sm border border-[#123D2E]/10">
-          <p className="text-xs font-medium text-[#123D2E]/65">Total Families</p>
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <div className="min-w-0 rounded-2xl bg-white p-3 shadow-sm border border-[#123D2E]/10 sm:p-4">
+          <p className="text-[11px] font-medium leading-tight text-[#123D2E]/65 sm:text-xs">Total Families</p>
           <p className="mt-1 font-serif text-2xl font-bold text-[#0B2920]">{stops.length}</p>
         </div>
-        <div className="rounded-2xl bg-white p-4 shadow-sm border border-[#123D2E]/10">
-          <p className="text-xs font-medium text-[#123D2E]/65 flex items-center gap-1">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" /> Completed
+        <div className="min-w-0 rounded-2xl bg-white p-3 shadow-sm border border-[#123D2E]/10 sm:p-4">
+          <p className="flex items-center gap-1 text-[11px] font-medium leading-tight text-[#123D2E]/65 sm:text-xs">
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" /> Completed
           </p>
           <p className="mt-1 font-serif text-2xl font-bold text-emerald-800">{completedCount}</p>
         </div>
-        <div className="rounded-2xl bg-white p-4 shadow-sm border border-[#123D2E]/10">
-          <p className="text-xs font-medium text-[#123D2E]/65 flex items-center gap-1">
-            <Clock className="h-3.5 w-3.5 text-[#D6AD55]" /> Remaining
+        <div className="min-w-0 rounded-2xl bg-white p-3 shadow-sm border border-[#123D2E]/10 sm:p-4">
+          <p className="flex items-center gap-1 text-[11px] font-medium leading-tight text-[#123D2E]/65 sm:text-xs">
+            <Clock className="h-3.5 w-3.5 shrink-0 text-[#D6AD55]" /> Remaining
           </p>
           <p className="mt-1 font-serif text-2xl font-bold text-[#0B2920]">{remainingCount}</p>
         </div>
@@ -592,10 +616,11 @@ export function AdminView({
       {/* Add / Edit Family & Interactive Map */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <form
+          ref={familyFormRef}
           onSubmit={handleSaveFamily}
-          className="rounded-2xl bg-white p-5 shadow-sm border border-[#123D2E]/15 space-y-4"
+          className="scroll-mt-32 rounded-2xl bg-white p-4 shadow-sm border border-[#123D2E]/15 space-y-4 sm:p-5"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-serif text-lg font-bold text-[#0B2920]">
               {editingId ? 'Edit Family Stop' : 'Add Participating Family'}
             </h3>
@@ -603,7 +628,7 @@ export function AdminView({
               <button
                 type="button"
                 onClick={resetFamilyForm}
-                className="text-xs font-semibold text-[#123D2E]/70 hover:underline"
+                className="-my-2 min-h-11 rounded-lg px-2 text-xs font-semibold text-[#123D2E]/70 hover:underline"
               >
                 Cancel Edit
               </button>
@@ -618,7 +643,9 @@ export function AdminView({
               value={familyName}
               onChange={(e) => setFamilyName(e.target.value)}
               placeholder="e.g., Mr. & Mrs. Samuel Raj"
-              className="mt-1 w-full rounded-xl border border-[#123D2E]/20 bg-[#F8F5EB]/40 px-3.5 py-2.5 text-sm focus:border-[#D6AD55] focus:outline-none"
+              autoCapitalize="words"
+              enterKeyHint="next"
+              className="mt-1 min-h-12 w-full rounded-xl border border-[#123D2E]/20 bg-[#F8F5EB]/40 px-3.5 py-2.5 text-base focus:border-[#D6AD55] focus:outline-none sm:min-h-11 sm:text-sm"
             />
           </div>
 
@@ -626,32 +653,34 @@ export function AdminView({
             <label className="block text-xs font-semibold text-[#123D2E]">Complete Address</label>
             <textarea
               required
-              rows={2}
+              rows={3}
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder="Plot / House No, Street, KPHB Phase, Hyderabad"
-              className="mt-1 w-full rounded-xl border border-[#123D2E]/20 bg-[#F8F5EB]/40 px-3.5 py-2 text-sm focus:border-[#D6AD55] focus:outline-none"
+              className="mt-1 w-full resize-y rounded-xl border border-[#123D2E]/20 bg-[#F8F5EB]/40 px-3.5 py-2.5 text-base focus:border-[#D6AD55] focus:outline-none sm:text-sm"
             />
+            <div className="mt-2 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
             <button
               type="button"
               onClick={handleGeocode}
               disabled={isGeocoding || !address.trim()}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-[#F8F5EB] px-3 py-1.5 text-xs font-semibold text-[#123D2E] border border-[#123D2E]/20 hover:border-[#D6AD55] disabled:opacity-50"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#F8F5EB] px-3 py-2 text-xs font-semibold text-[#123D2E] border border-[#123D2E]/20 hover:border-[#D6AD55] disabled:opacity-50"
             >
-              <Search className="h-3.5 w-3.5" />
+              <Search className="h-4 w-4" />
               {isGeocoding ? 'Locating...' : 'Convert Address to Coordinates'}
             </button>
             <button
               type="button"
               onClick={handleUseCurrentLocation}
               disabled={isLocating}
-              className="mt-2 ml-2 inline-flex items-center gap-1.5 rounded-xl bg-[#F8F5EB] px-3 py-1.5 text-xs font-semibold text-[#123D2E] border border-[#123D2E]/20 hover:border-[#D6AD55] disabled:opacity-50"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#F8F5EB] px-3 py-2 text-xs font-semibold text-[#123D2E] border border-[#123D2E]/20 hover:border-[#D6AD55] disabled:opacity-50"
             >
-              <MapPin className="h-3.5 w-3.5" />
+              <MapPin className="h-4 w-4" />
               {isLocating ? 'Getting location...' : 'Use My Current Location'}
             </button>
+            </div>
             {geocodeStatus && (
-              <p className="mt-1 text-[11px] text-[#123D2E]/75">{geocodeStatus}</p>
+              <p role="status" className="mt-1.5 text-xs text-[#123D2E]/75">{geocodeStatus}</p>
             )}
           </div>
 
@@ -665,7 +694,7 @@ export function AdminView({
                 value={latitude}
                 placeholder="e.g. 17.4933"
                 onChange={(e) => setLatitude(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#123D2E]/20 bg-[#F8F5EB]/40 px-3 py-2 text-sm"
+                className="mt-1 min-h-12 w-full min-w-0 rounded-xl border border-[#123D2E]/20 bg-[#F8F5EB]/40 px-3 py-2 text-base sm:min-h-11 sm:text-sm"
               />
             </div>
             <div>
@@ -677,7 +706,7 @@ export function AdminView({
                 value={longitude}
                 placeholder="e.g. 78.3972"
                 onChange={(e) => setLongitude(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#123D2E]/20 bg-[#F8F5EB]/40 px-3 py-2 text-sm"
+                className="mt-1 min-h-12 w-full min-w-0 rounded-xl border border-[#123D2E]/20 bg-[#F8F5EB]/40 px-3 py-2 text-base sm:min-h-11 sm:text-sm"
               />
             </div>
           </div>
@@ -691,12 +720,13 @@ export function AdminView({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g., Gate code, landmark, parking tip"
-              className="mt-1 w-full rounded-xl border border-[#123D2E]/20 bg-[#F8F5EB]/40 px-3.5 py-2 text-sm"
+              enterKeyHint="done"
+              className="mt-1 min-h-12 w-full rounded-xl border border-[#123D2E]/20 bg-[#F8F5EB]/40 px-3.5 py-2 text-base sm:min-h-11 sm:text-sm"
             />
           </div>
 
           {formError && (
-            <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+            <p role="alert" className="break-words rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
               {formError}
             </p>
           )}
@@ -704,7 +734,7 @@ export function AdminView({
           <button
             type="submit"
             disabled={isSavingFamily}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#123D2E] py-3 text-sm font-bold text-[#F8F5EB] transition hover:bg-[#0B2920] disabled:opacity-60"
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#123D2E] py-3 text-sm font-bold text-[#F8F5EB] transition hover:bg-[#0B2920] disabled:opacity-60"
           >
             <Plus className="h-4 w-4 text-[#D6AD55]" />
             {isSavingFamily ? 'Saving...' : editingId ? 'Save Changes' : 'Add Family to Route'}
@@ -713,24 +743,29 @@ export function AdminView({
 
         {/* Interactive Route Map */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h3 className="font-serif text-lg font-bold text-[#0B2920]">
               Interactive Route Map
             </h3>
             <span className="text-xs text-[#123D2E]/65">Single common route</span>
           </div>
+          <p className="text-xs text-[#123D2E]/70">
+            Tap the map to drop the gold pin for this family, then drag it to the exact gate.
+          </p>
           <RouteMap
             stops={stops}
             currentStopId={currentDestination?.id}
             gpsLocation={gpsLocation}
-            heightClass="h-80 lg:h-[420px]"
+            heightClass="h-[55svh] min-h-64 max-h-[26rem] lg:h-[420px] lg:max-h-none"
+            pickLocation={pickLocation}
+            onPickLocation={handlePickLocation}
           />
         </div>
       </div>
 
       {/* Ordered Visiting List */}
       <section className="rounded-2xl bg-white shadow-sm border border-[#123D2E]/15 overflow-hidden">
-        <div className="border-b border-[#123D2E]/10 px-5 py-4 flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-[#123D2E]/10 px-4 py-4 sm:px-5">
           <h3 className="font-serif text-lg font-bold text-[#0B2920]">
             Visiting Order ({stops.length} Houses)
           </h3>
@@ -741,7 +776,7 @@ export function AdminView({
           {stops.map((stop, idx) => (
             <div
               key={stop.id}
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 hover:bg-[#F8F5EB]/40"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-4 hover:bg-[#F8F5EB]/40 sm:gap-3 sm:px-5"
             >
               <div className="flex items-start gap-3 min-w-0">
                 <span
@@ -756,10 +791,12 @@ export function AdminView({
                   {stop.status === 'completed' ? '✓' : stop.visitOrder}
                 </span>
                 <div className="min-w-0">
-                  <p className="font-semibold text-[#0B2920] truncate">
+                  <p className="break-words font-semibold text-[#0B2920]">
                     {stop.familyName}
                   </p>
-                  <p className="text-xs text-[#123D2E]/75">{stop.address}</p>
+                  <p className="break-words text-xs text-[#123D2E]/75 [overflow-wrap:anywhere]">
+                    {stop.address}
+                  </p>
                   <p className="mt-1 flex items-center gap-1 text-[11px] text-[#123D2E]/55">
                     <MapPin className="h-3 w-3" />
                     {stop.latitude.toFixed(4)}, {stop.longitude.toFixed(4)}
@@ -767,12 +804,12 @@ export function AdminView({
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 self-end sm:self-center shrink-0">
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-1 self-end sm:self-center">
                 <button
                   type="button"
                   disabled={idx === 0 || stops[idx - 1].status !== stop.status}
                   onClick={() => onMoveOrder(stop.id, 'up')}
-                  className="rounded-lg p-2 text-[#123D2E] hover:bg-[#F8F5EB] disabled:opacity-30"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#123D2E] hover:bg-[#F8F5EB] disabled:opacity-30"
                   title="Move up"
                 >
                   <ArrowUp className="h-4 w-4" />
@@ -783,7 +820,7 @@ export function AdminView({
                     idx === stops.length - 1 || stops[idx + 1].status !== stop.status
                   }
                   onClick={() => onMoveOrder(stop.id, 'down')}
-                  className="rounded-lg p-2 text-[#123D2E] hover:bg-[#F8F5EB] disabled:opacity-30"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#123D2E] hover:bg-[#F8F5EB] disabled:opacity-30"
                   title="Move down"
                 >
                   <ArrowDown className="h-4 w-4" />
@@ -791,7 +828,7 @@ export function AdminView({
                 <button
                   type="button"
                   onClick={() => startEdit(stop)}
-                  className="rounded-lg p-2 text-[#123D2E] hover:bg-[#F8F5EB]"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#123D2E] hover:bg-[#F8F5EB]"
                   title="Edit family"
                 >
                   <Edit3 className="h-4 w-4" />
@@ -802,14 +839,14 @@ export function AdminView({
                       type="button"
                       onClick={() => handleDelete(stop.id)}
                       disabled={deletingId !== null}
-                      className="rounded-lg bg-red-700 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-red-800 disabled:opacity-60"
+                      className="min-h-11 rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-800 disabled:opacity-60"
                     >
                       {deletingId === stop.id ? 'Deleting...' : 'Confirm Delete'}
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(null)}
-                      className="rounded-lg px-2 py-1.5 text-xs font-semibold text-[#123D2E]/70 hover:bg-[#F8F5EB]"
+                      className="min-h-11 rounded-lg px-3 py-1.5 text-xs font-semibold text-[#123D2E]/70 hover:bg-[#F8F5EB]"
                     >
                       Cancel
                     </button>
@@ -818,7 +855,7 @@ export function AdminView({
                   <button
                     type="button"
                     onClick={() => handleDelete(stop.id)}
-                    className="rounded-lg p-2 text-red-700 hover:bg-red-50"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-red-700 hover:bg-red-50"
                     title="Delete family"
                   >
                     <Trash2 className="h-4 w-4" />

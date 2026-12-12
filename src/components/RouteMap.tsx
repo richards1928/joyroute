@@ -8,6 +8,9 @@ interface RouteMapProps {
   gpsLocation?: LiveGpsLocation | null;
   heightClass?: string;
   showAddresses?: boolean;
+  /** Admin only: draft pin for the family being added/edited (drag it or tap the map). */
+  pickLocation?: { latitude: number; longitude: number } | null;
+  onPickLocation?: (latitude: number, longitude: number) => void;
 }
 
 function escapeHtml(value: string): string {
@@ -25,6 +28,8 @@ export function RouteMap({
   gpsLocation,
   heightClass = 'h-72 sm:h-96',
   showAddresses = true,
+  pickLocation = null,
+  onPickLocation,
 }: RouteMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -32,6 +37,10 @@ export function RouteMap({
   // Re-fit the view only when the set of stops changes, not on every GPS update,
   // so people can zoom and pan while tracking.
   const lastFitKeyRef = useRef<string>('');
+  const pickMarkerRef = useRef<L.Marker | null>(null);
+  const onPickRef = useRef(onPickLocation);
+  onPickRef.current = onPickLocation;
+  const isPicking = Boolean(onPickLocation);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -55,7 +64,16 @@ export function RouteMap({
     mapRef.current = map;
     layerGroupRef.current = L.layerGroup().addTo(map);
 
+    // Keep tiles correct when the container changes size (rotation, panels opening).
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => map.invalidateSize({ pan: false }))
+        : null;
+    resizeObserver?.observe(containerRef.current);
+
     return () => {
+      resizeObserver?.disconnect();
+      pickMarkerRef.current = null;
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
@@ -116,7 +134,8 @@ export function RouteMap({
       });
 
       const marker = L.marker([stop.latitude, stop.longitude], { icon }).addTo(group);
-      marker.bindPopup(`
+      marker.bindPopup(
+        `
         <div style="font-family: 'Plus Jakarta Sans', sans-serif; min-width: 180px;">
           <div style="font-size: 11px; font-weight: 700; color: #123D2E; text-transform: uppercase; letter-spacing: 0.05em;">
             Stop #${stop.visitOrder} ${isCurrent ? '• Current' : isCompleted ? '• Completed' : ''}
@@ -130,7 +149,9 @@ export function RouteMap({
               : ''
           }
         </div>
-      `);
+      `,
+        { maxWidth: 240, autoPanPadding: [16, 16] }
+      );
 
       bounds.push([stop.latitude, stop.longitude]);
     });
@@ -165,6 +186,66 @@ export function RouteMap({
       map.fitBounds(L.latLngBounds(bounds), { padding: [36, 36], maxZoom: 15 });
     }
   }, [stops, currentStopId, gpsLocation, showAddresses]);
+
+  // Admin pin picking: tap the map to drop the pin, or drag the pin (works with touch).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isPicking) return;
+    const onClick = (e: L.LeafletMouseEvent) => {
+      onPickRef.current?.(e.latlng.lat, e.latlng.lng);
+    };
+    map.on('click', onClick);
+    return () => {
+      map.off('click', onClick);
+    };
+  }, [isPicking]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (!isPicking || !pickLocation) {
+      pickMarkerRef.current?.remove();
+      pickMarkerRef.current = null;
+      return;
+    }
+
+    const latLng: L.LatLngExpression = [pickLocation.latitude, pickLocation.longitude];
+    if (!pickMarkerRef.current) {
+      const pinIcon = L.divIcon({
+        className: 'joyroute-pick-marker',
+        html: `<div style="
+          width: 36px;
+          height: 36px;
+          border-radius: 9999px 9999px 9999px 0;
+          transform: rotate(-45deg);
+          background: #D6AD55;
+          border: 3px solid #0B2920;
+          box-shadow: 0 4px 10px rgba(11,41,32,0.35);
+        "></div>`,
+        iconSize: [36, 36],
+        iconAnchor: [18, 36],
+      });
+      const marker = L.marker(latLng, {
+        icon: pinIcon,
+        draggable: true,
+        autoPan: true,
+        zIndexOffset: 1000,
+      }).addTo(map);
+      marker.bindTooltip('Drag to the gate of the house', { direction: 'top', offset: [0, -34] });
+      marker.on('dragend', () => {
+        const pos = marker.getLatLng();
+        onPickRef.current?.(pos.lat, pos.lng);
+      });
+      pickMarkerRef.current = marker;
+    } else {
+      pickMarkerRef.current.setLatLng(latLng);
+    }
+
+    if (!map.getBounds().pad(-0.1).contains(latLng)) {
+      map.panTo(latLng);
+    }
+  }, [isPicking, pickLocation?.latitude, pickLocation?.longitude]);
 
   return (
     <div

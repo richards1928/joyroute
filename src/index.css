@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Phones held in landscape (short viewport). */
+@custom-variant short (@media (max-height: 500px) and (orientation: landscape));
+
 @theme {
   --color-forest-green: #123D2E;
   --color-deep-green: #0B2920;
@@ -10,7 +13,17 @@
 }
 
 @layer base {
+  html {
+    /* Keep focused inputs clear of the sticky header and on-screen keyboard. */
+    scroll-padding-top: 8rem;
+    scroll-padding-bottom: 6rem;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   body {
+    overflow-x: clip;
+    -webkit-tap-highlight-color: rgba(214, 173, 85, 0.25);
     font-family: var(--font-sans);
     background-color: var(--color-warm-ivory);
     color: var(--color-deep-green);
@@ -41,4 +54,36 @@
 .leaflet-container {
   font-family: var(--font-sans);
   z-index: 1;
+}
+
+/* Comfortable touch targets for Leaflet controls on phones. */
+@media (pointer: coarse) {
+  .leaflet-container.leaflet-touch .leaflet-bar a {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+  }
+}
+.leaflet-popup-content {
+  overflow-wrap: anywhere;
+}
+
+/* Safe-area helpers (iPhone notch / home indicator, landscape side insets).
+   Registered as Tailwind utilities so responsive variants (e.g. sm:p-0) override them. */
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+@utility pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+@utility px-safe {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+/* Phones in landscape: don't let the sticky header eat the short viewport. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .header-sticky {
+    position: static;
+  }
 }

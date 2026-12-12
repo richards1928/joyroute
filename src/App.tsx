@@ -154,80 +154,67 @@ export function App() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#F8F5EB] text-[#0B2920]">
-      {/* Elegant Top Header */}
-      <header className="sticky top-0 z-30 border-b border-[#123D2E]/10 bg-[#F8F5EB]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#123D2E] text-[#D6AD55] font-serif font-bold text-lg shadow-sm">
+    <div className="min-h-screen min-h-[100dvh] bg-[#F8F5EB] text-[#0B2920]">
+      {/* Elegant Top Header (logo row + full-width tab bar on phones; one row from sm up) */}
+      <header className="header-sticky pt-safe sticky top-0 z-30 border-b border-[#123D2E]/10 bg-[#F8F5EB]/95 backdrop-blur">
+        <div className="px-safe mx-auto flex max-w-5xl flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-3 short:flex-row short:items-center short:justify-between short:py-1.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#123D2E] text-[#D6AD55] font-serif font-bold text-lg shadow-sm">
               J
             </div>
-            <div>
+            <div className="min-w-0">
               <h1 className="font-serif text-lg font-bold tracking-tight text-[#0B2920] leading-none">
                 JOYROUTE
               </h1>
-              <p className="text-[10px] font-medium text-[#123D2E]/70 mt-0.5">
+              <p className="mt-0.5 truncate text-[10px] font-medium text-[#123D2E]/70 short:hidden">
                 One Journey. Many Homes. Endless Joy.
               </p>
             </div>
           </div>
 
           {/* Primary Role Switcher */}
-          <nav className="flex items-center gap-1 rounded-xl bg-[#123D2E]/8 p-1">
-            <button
-              type="button"
-              onClick={() => setActiveView('coordinator')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                activeView === 'coordinator'
-                  ? 'bg-[#123D2E] text-[#F8F5EB] shadow-sm'
-                  : 'text-[#123D2E]/80 hover:text-[#0B2920]'
-              }`}
-            >
-              <Compass className="h-3.5 w-3.5 text-[#D6AD55]" />
-              <span>Coordinator</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveView('admin')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                activeView === 'admin'
-                  ? 'bg-[#123D2E] text-[#F8F5EB] shadow-sm'
-                  : 'text-[#123D2E]/80 hover:text-[#0B2920]'
-              }`}
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-[#D6AD55]" />
-              <span>Admin</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveView('tracking')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                activeView === 'tracking'
-                  ? 'bg-[#123D2E] text-[#F8F5EB] shadow-sm'
-                  : 'text-[#123D2E]/80 hover:text-[#0B2920]'
-              }`}
-            >
-              <Map className="h-3.5 w-3.5 text-[#D6AD55]" />
-              <span className="hidden sm:inline">Live Track</span>
-            </button>
+          <nav
+            aria-label="JOYROUTE sections"
+            className="grid grid-cols-3 gap-1 rounded-xl bg-[#123D2E]/8 p-1 sm:flex sm:items-center short:flex short:items-center"
+          >
+            {(
+              [
+                { view: 'coordinator', label: 'Coordinator', Icon: Compass },
+                { view: 'admin', label: 'Admin', Icon: ShieldCheck },
+                { view: 'tracking', label: 'Live Track', Icon: Map },
+              ] as const
+            ).map(({ view, label, Icon }) => (
+              <button
+                key={view}
+                type="button"
+                onClick={() => setActiveView(view)}
+                aria-current={activeView === view ? 'page' : undefined}
+                className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[11px] font-semibold transition sm:min-h-11 sm:flex-row sm:gap-1.5 sm:px-3 sm:text-xs short:min-h-11 short:flex-row short:gap-1.5 short:px-3 ${
+                  activeView === view
+                    ? 'bg-[#123D2E] text-[#F8F5EB] shadow-sm'
+                    : 'text-[#123D2E]/80 hover:text-[#0B2920]'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0 text-[#D6AD55] sm:h-3.5 sm:w-3.5" />
+                <span className="truncate">{label}</span>
+              </button>
+            ))}
           </nav>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="px-4 pt-5">
+      <main className="px-safe pt-4 sm:pt-5">
         {error && (
           <div
             role="alert"
             className="mx-auto mb-4 flex max-w-5xl items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
           >
-            <span>{error}</span>
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{error}</span>
             <button
               type="button"
               onClick={clearError}
-              className="shrink-0 text-xs font-semibold text-red-700 hover:underline"
+              className="-my-2 -mr-2 min-h-11 shrink-0 rounded-lg px-2 text-xs font-semibold text-red-700 hover:underline"
             >
               Dismiss
             </button>
