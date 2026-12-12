@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+@theme {
+  --color-forest-green: #123D2E;
+  --color-deep-green: #0B2920;
+  --color-warm-ivory: #F8F5EB;
+  --color-champagne-gold: #D6AD55;
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-warm-ivory);
+    color: var(--color-deep-green);
+  }
+
+  h1, h2, h3, h4, .font-serif {
+    font-family: var(--font-serif);
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F8F5EB;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(18, 61, 46, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(18, 61, 46, 0.45);
+}
+
+/* Leaflet container fixes */
+.leaflet-container {
+  font-family: var(--font-sans);
+  z-index: 1;
+}
