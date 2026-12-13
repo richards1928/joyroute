@@ -87,3 +87,29 @@
     position: static;
   }
 }
+
+/* Family tracking map: live carol car pulse and "Your house" label. */
+@keyframes joyroute-car-pulse {
+  0% { transform: scale(0.6); opacity: 0.9; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+.joyroute-car-pulse {
+  animation: joyroute-car-pulse 1.8s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .joyroute-car-pulse { animation: none; opacity: 0.4; }
+}
+.leaflet-tooltip.joyroute-home-tooltip {
+  background: #0B2920;
+  color: #F8F5EB;
+  border: 1px solid #D6AD55;
+  border-radius: 9999px;
+  padding: 2px 10px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(11, 41, 32, 0.3);
+}
+.leaflet-tooltip-top.joyroute-home-tooltip::before {
+  border-top-color: #D6AD55;
+}

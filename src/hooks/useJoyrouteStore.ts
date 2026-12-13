@@ -13,8 +13,14 @@ const STORAGE_KEYS = {
 // refresh or re-opened link does not ask again. Re-checked by Supabase on every load.
 const TRACKING_PASSCODE_KEY = 'joyroute_tracking_passcode';
 
-// How often every screen re-reads the route and GPS from Supabase.
-const POLL_INTERVAL_MS = 15000;
+// How often every screen re-reads the route and GPS from Supabase (default).
+// Callers can pass a different interval (the family tracking page uses 10 s).
+const DEFAULT_POLL_INTERVAL_MS = 15000;
+
+// Placeholder used when the database has no GPS row yet. It carries NO timestamp
+// (updatedAt: '') so no screen can show a fake "last update" time, and
+// isSharing: false so no map draws its (non-real) coordinates.
+const NO_GPS_FIX: LiveGpsLocation = { ...DEFAULT_GPS, isSharing: false, updatedAt: '' };
 
 // Demo mode only (Supabase not configured). Never used against the real database.
 const DEMO_TRACKING_PASSCODE = 'JOY2026';
@@ -127,7 +133,8 @@ function errorMessage(err: unknown, fallback: string): string {
   return fallback;
 }
 
-export function useJoyrouteStore() {
+export function useJoyrouteStore(options: { pollIntervalMs?: number } = {}) {
+  const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
   const [events, setEvents] = useState<CarolEvent[]>(() =>
     isSupabaseConfigured
       ? []
@@ -140,8 +147,8 @@ export function useJoyrouteStore() {
   );
   const [gpsLocation, setGpsLocation] = useState<LiveGpsLocation>(() =>
     isSupabaseConfigured
-      ? { ...DEFAULT_GPS, isSharing: false }
-      : loadFromStorage<LiveGpsLocation>(STORAGE_KEYS.gps, DEFAULT_GPS)
+      ? NO_GPS_FIX
+      : loadFromStorage<LiveGpsLocation>(STORAGE_KEYS.gps, NO_GPS_FIX)
   );
   const [isLoading, setIsLoading] = useState<boolean>(isSupabaseConfigured);
   const [error, setError] = useState<string | null>(null);
@@ -301,12 +308,7 @@ export function useJoyrouteStore() {
       setStops(nextStops);
       if (!localSharingRef.current) {
         setGpsLocation(
-          nextGps ?? {
-            ...DEFAULT_GPS,
-            eventId: targetEventId ?? '',
-            isSharing: false,
-            updatedAt: new Date().toISOString(),
-          }
+          nextGps ?? { ...NO_GPS_FIX, eventId: targetEventId ?? '' }
         );
       }
       setLastSyncedAt(new Date().toISOString());
@@ -340,10 +342,6 @@ export function useJoyrouteStore() {
       }
     });
 
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void loadData(true);
-    }, POLL_INTERVAL_MS);
-
     const onVisible = () => {
       if (document.visibilityState === 'visible') void loadData(true);
     };
@@ -351,10 +349,18 @@ export function useJoyrouteStore() {
 
     return () => {
       subscription.unsubscribe();
-      window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [loadData]);
+
+  // Background polling (own effect so changing the interval does not re-run the initial load).
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadData(true);
+    }, pollIntervalMs);
+    return () => window.clearInterval(interval);
+  }, [loadData, pollIntervalMs]);
 
   const refresh = useCallback(() => loadData(false), [loadData]);
   const clearError = useCallback(() => setError(null), []);

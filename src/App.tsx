@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Compass, Map, ShieldCheck } from 'lucide-react';
-import { AdminView } from './components/AdminView';
-import { CoordinatorView } from './components/CoordinatorView';
-import { FamilyTrackingView } from './components/FamilyTrackingView';
+// Each screen is its own chunk, fetched when first opened (families never download Admin).
+const AdminView = lazy(() =>
+  import('./components/AdminView').then((m) => ({ default: m.AdminView }))
+);
+const CoordinatorView = lazy(() =>
+  import('./components/CoordinatorView').then((m) => ({ default: m.CoordinatorView }))
+);
+const FamilyTrackingView = lazy(() =>
+  import('./components/FamilyTrackingView').then((m) => ({ default: m.FamilyTrackingView }))
+);
 import { useJoyrouteStore } from './hooks/useJoyrouteStore';
 import { isSupabaseConfigured } from './lib/supabase';
 import type { AppView } from './types/joyroute';
@@ -18,8 +25,16 @@ function getInitialView(): AppView {
 
 const GPS_SEND_INTERVAL_MS = 5000;
 
+// Families refresh faster than staff screens so the carol car moves sooner.
+const FAMILY_TRACKING_POLL_MS = 10000;
+const STAFF_POLL_MS = 15000;
+
 export function App() {
   const [activeView, setActiveView] = useState<AppView>(getInitialView);
+  // Opened from the shared family link (?view=tracking): show only the family page,
+  // without the Coordinator / Admin / Live Track switcher. Staff screens are reached
+  // through their own links (?view=coordinator, ?view=admin or the plain URL).
+  const [isFamilyLink] = useState(() => getInitialView() === 'tracking');
   const watchIdRef = useRef<number | null>(null);
   const lastSentRef = useRef(0);
   const lastPositionRef = useRef<{ lat: number; lng: number } | null>(null);
@@ -52,7 +67,9 @@ export function App() {
     moveStopOrder,
     createCarolEvent,
     updateGpsLocation,
-  } = useJoyrouteStore();
+  } = useJoyrouteStore({
+    pollIntervalMs: activeView === 'tracking' ? FAMILY_TRACKING_POLL_MS : STAFF_POLL_MS,
+  });
 
   // Always call the latest updateGpsLocation from inside the long-lived GPS watch.
   const updateGpsRef = useRef(updateGpsLocation);
@@ -155,7 +172,24 @@ export function App() {
 
   return (
     <div className="min-h-screen min-h-[100dvh] bg-[#F8F5EB] text-[#0B2920]">
-      {/* Elegant Top Header (logo row + full-width tab bar on phones; one row from sm up) */}
+      {isFamilyLink ? (
+        <header className="pt-safe border-b border-[#D6AD55]/30 bg-[#0B2920]">
+          <div className="px-safe mx-auto flex max-w-3xl items-center gap-3 py-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D6AD55]/50 bg-[#123D2E] font-serif text-xl font-bold text-[#D6AD55]">
+              J
+            </div>
+            <div className="min-w-0">
+              <h1 className="font-serif text-xl font-bold leading-none tracking-[0.08em] text-[#F8F5EB]">
+                JOYROUTE
+              </h1>
+              <p className="mt-1 truncate text-xs font-medium text-[#D6AD55]/90">
+                One Journey. Many Homes. Endless Joy.
+              </p>
+            </div>
+          </div>
+        </header>
+      ) : (
+      /* Elegant Top Header (logo row + full-width tab bar on phones; one row from sm up) */
       <header className="header-sticky pt-safe sticky top-0 z-30 border-b border-[#123D2E]/10 bg-[#F8F5EB]/95 backdrop-blur">
         <div className="px-safe mx-auto flex max-w-5xl flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-3 short:flex-row short:items-center short:justify-between short:py-1.5">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -202,6 +236,7 @@ export function App() {
           </nav>
         </div>
       </header>
+      )}
 
       {/* Main Content */}
       <main className="px-safe pt-4 sm:pt-5">
@@ -221,6 +256,13 @@ export function App() {
           </div>
         )}
 
+        <Suspense
+          fallback={
+            <p role="status" className="py-16 text-center text-sm text-[#123D2E]/60">
+              Loading…
+            </p>
+          }
+        >
         {activeView === 'coordinator' && (
           <CoordinatorView
             event={activeEvent}
@@ -273,6 +315,7 @@ export function App() {
             onForgetPasscode={forgetTrackingPasscode}
           />
         )}
+        </Suspense>
       </main>
     </div>
   );
